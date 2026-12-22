@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [45ecf06] - 2026-12-22 21:32:39 IST
+
+- **Progression**: `0bc95d4` --> `820d4c0` --> `b2f1bca` --> `45ecf06`
+- **Old Commit Hash**: `0bc95d4`
+- **New Commit Hash**: `45ecf06`
+- **Timestamp (IST)**: `2026-12-22 21:32:39 IST`
+- **Commit Message**: `style: apply Cashora design system`
+
+### Progression Summary
+Introduced a navy, teal and white Material 3 design system with AppColors, AppTypography, AppSpacing, AppIcons and custom light/dark ThemeData.
+Added reusable widgets (AppCard, AppButton, AppBrandHeader, AppSectionHeader, AppEmptyState, AppPageTransition, ResponsiveContent/ResponsiveGrid) and refreshed all three screens plus the add-transaction sheet.
+Added responsive two-column tablet layouts, smooth fade/slide transitions and 11 UI tests across five Android screen sizes, theme switching and transaction creation.
+Verified flutter analyze (0 issues), flutter test (11 passed) and flutter build apk --release (48.7 MB).
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-22__20-01-11.log is still empty (0 bytes), so no keystrokes were recorded for this design session.
+No keylogger log content is available to compare against the staged UI changes.
+The log file remains present but was not written to during this work.
+
+---
+
 ## [b2f1bca] - 2026-12-22 20:57:28 IST
 
 - **Progression**: `0bc95d4` --> `85e0a69` --> `b2f1bca`
