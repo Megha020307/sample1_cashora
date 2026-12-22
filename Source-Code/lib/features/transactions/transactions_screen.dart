@@ -1,12 +1,22 @@
-﻿import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
+﻿import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_icons.dart';
+import '../../core/theme/app_spacing.dart';
 import '../../data/app_state.dart';
 import '../../models/transaction_model.dart';
+import '../../widgets/app_brand_header.dart';
+import '../../widgets/app_button.dart';
+import '../../widgets/app_empty_state.dart';
+import '../../widgets/app_section_header.dart';
+import '../../widgets/responsive_layout.dart';
 import '../../widgets/transaction_tile.dart';
 
 class TransactionsScreen extends StatefulWidget {
-  const TransactionsScreen({super.key});
+  const TransactionsScreen({super.key, required this.onAdd});
+
+  final VoidCallback onAdd;
 
   @override
   State<TransactionsScreen> createState() => _TransactionsScreenState();
@@ -26,45 +36,98 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text('Transactions', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        ResponsiveContent(
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.md),
+            child: AppBrandHeader(
+              title: 'Transactions',
+              subtitle: '${state.transactions.length} recorded entries',
+              compact: true,
+              trailing: AppButton(
+                label: 'Add',
+                icon: AppIcons.add,
+                onPressed: widget.onAdd,
+                variant: AppButtonVariant.tonal,
+                compact: true,
               ),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'All', label: Text('All')),
-                  ButtonSegment(value: 'Income', label: Text('In')),
-                  ButtonSegment(value: 'Expense', label: Text('Out')),
-                ],
-                selected: {_filter},
-                onSelectionChanged: (s) => setState(() => _filter = s.first),
-                showSelectedIcon: false,
-              ),
-            ],
+            ),
           ),
         ),
+        ResponsiveContent(
+          child: _FilterBar(filter: _filter, onChange: (v) => setState(() => _filter = v)),
+        ),
         Expanded(
-          child: items.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.receipt_long_outlined, size: 56, color: Theme.of(context).colorScheme.outline),
-                      const SizedBox(height: 12),
-                      const Text('No transactions to show'),
-                    ],
+          child: AnimatedSwitcher(
+            duration: AppMotion.medium,
+            switchInCurve: AppMotion.easing,
+            child: items.isEmpty
+                ? AppEmptyState(
+                    key: ValueKey('empty_$_filter'),
+                    title: 'No transactions to show',
+                    message: _filter == 'All'
+                        ? 'Tap Add to record your first income or expense.'
+                        : 'No $_filter entries yet. Try another filter.',
+                    icon: AppIcons.transactionsOutlined,
+                    actionLabel: _filter == 'All' ? 'Add transaction' : null,
+                    onAction: _filter == 'All' ? widget.onAdd : null,
+                  )
+                : ListView.builder(
+                    key: ValueKey('list_$_filter'),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenPadding,
+                      AppSpacing.sm,
+                      AppSpacing.screenPadding,
+                      AppSpacing.xxl,
+                    ),
+                    itemCount: items.length,
+                    itemBuilder: (context, i) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: TransactionTile(transaction: items[i], showDelete: true),
+                    ),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                  itemCount: items.length,
-                  itemBuilder: (context, i) => TransactionTile(transaction: items[i], showDelete: true),
-                ),
+          ),
         ),
       ],
+    );
+  }
+}
+
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({required this.filter, required this.onChange});
+
+  final String filter;
+  final ValueChanged<String> onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final isCompact = context.isCompact;
+    final segmented = SegmentedButton<String>(
+      segments: const [
+        ButtonSegment(value: 'All', label: Text('All')),
+        ButtonSegment(value: 'Income', label: Text('Income'), icon: Icon(AppIcons.income, size: 16)),
+        ButtonSegment(value: 'Expense', label: Text('Expense'), icon: Icon(AppIcons.expense, size: 16)),
+      ],
+      selected: {filter},
+      onSelectionChanged: (s) => onChange(s.first),
+      showSelectedIcon: false,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: isCompact
+          ? SizedBox(width: double.infinity, child: segmented)
+          : Row(
+              children: [
+                Expanded(
+                  child: AppSectionHeader(
+                    title: 'Your ledger',
+                    subtitle: 'Swipe left on an entry to remove it',
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.lg),
+                segmented,
+              ],
+            ),
     );
   }
 }
@@ -85,7 +148,16 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   String _category = 'Food';
   DateTime _date = DateTime.now();
 
-  static const _categories = ['Food', 'Bills', 'Transport', 'Shopping', 'Health', 'Salary', 'Freelance', 'Other'];
+  static const _categories = [
+    'Food',
+    'Bills',
+    'Transport',
+    'Shopping',
+    'Health',
+    'Salary',
+    'Freelance',
+    'Other',
+  ];
 
   @override
   void dispose() {
@@ -98,80 +170,159 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottom),
-      child: Form(
-        key: _formKey,
+    final theme = Theme.of(context);
+    final isCompact = context.isCompact;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
         child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text('Add transaction', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold))),
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SegmentedButton<TransactionType>(
-                segments: const [
-                  ButtonSegment(value: TransactionType.expense, label: Text('Expense'), icon: Icon(Icons.arrow_upward)),
-                  ButtonSegment(value: TransactionType.income, label: Text('Income'), icon: Icon(Icons.arrow_downward)),
-                ],
-                selected: {_type},
-                onSelectionChanged: (s) => setState(() => _type = s.first),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _titleCtrl,
-                decoration: const InputDecoration(labelText: 'Title', prefixIcon: Icon(Icons.edit_outlined)),
-                textCapitalization: TextCapitalization.sentences,
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter a title' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _amountCtrl,
-                decoration: const InputDecoration(labelText: 'Amount', prefixIcon: Icon(Icons.attach_money)),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                validator: (v) {
-                  final n = double.tryParse(v?.trim() ?? '');
-                  if (n == null || n <= 0) return 'Enter a valid amount';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _category,
-                decoration: const InputDecoration(labelText: 'Category', prefixIcon: Icon(Icons.category_outlined)),
-                items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                onChanged: (v) => setState(() => _category = v ?? 'Other'),
-              ),
-              const SizedBox(height: 12),
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: _pickDate,
-                child: InputDecorator(
-                  decoration: const InputDecoration(labelText: 'Date', prefixIcon: Icon(Icons.calendar_today_outlined)),
-                  child: Text(DateFormat('MMM d, yyyy').format(_date)),
+          padding: EdgeInsets.fromLTRB(
+            isCompact ? AppSpacing.lg : AppSpacing.xxl,
+            AppSpacing.lg,
+            isCompact ? AppSpacing.lg : AppSpacing.xxl,
+            AppSpacing.xxl + bottom,
+          ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Add transaction',
+                        style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(AppIcons.close),
+                      tooltip: 'Close',
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _noteCtrl,
-                decoration: const InputDecoration(labelText: 'Note (optional)', prefixIcon: Icon(Icons.notes_outlined)),
-                maxLines: 2,
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _save,
-                  icon: const Icon(Icons.check),
-                  label: const Text('Save transaction'),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Record an income or an expense to keep your balance up to date.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.lg),
+                AnimatedContainer(
+                  duration: AppMotion.short,
+                  curve: AppMotion.easing,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: _type == TransactionType.income
+                        ? AppColors.incomeSoft
+                        : AppColors.expenseSoft,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  ),
+                  child: SegmentedButton<TransactionType>(
+                    segments: const [
+                      ButtonSegment(
+                        value: TransactionType.expense,
+                        label: Text('Expense'),
+                        icon: Icon(AppIcons.expense),
+                      ),
+                      ButtonSegment(
+                        value: TransactionType.income,
+                        label: Text('Income'),
+                        icon: Icon(AppIcons.income),
+                      ),
+                    ],
+                    selected: {_type},
+                    onSelectionChanged: (s) => setState(() => _type = s.first),
+                    showSelectedIcon: false,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                ResponsiveGrid(
+                  phoneColumns: 1,
+                  tabletColumns: 2,
+                  children: [
+                    TextFormField(
+                      controller: _titleCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Title',
+                        prefixIcon: Icon(Icons.edit_outlined),
+                      ),
+                      textCapitalization: TextCapitalization.sentences,
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter a title' : null,
+                    ),
+                    TextFormField(
+                      controller: _amountCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Amount',
+                        prefixIcon: Icon(Icons.attach_money_rounded),
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      validator: (v) {
+                        final n = double.tryParse(v?.trim() ?? '');
+                        if (n == null || n <= 0) return 'Enter a valid amount';
+                        return null;
+                      },
+                    ),
+                    DropdownButtonFormField<String>(
+                      initialValue: _category,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                        prefixIcon: Icon(Icons.category_outlined),
+                      ),
+                      items: _categories
+                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                          .toList(),
+                      onChanged: (v) => setState(() => _category = v ?? 'Other'),
+                    ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      onTap: _pickDate,
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Date',
+                          prefixIcon: Icon(AppIcons.calendar),
+                        ),
+                        child: Text(DateFormat('MMM d, yyyy').format(_date)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _noteCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Note (optional)',
+                    prefixIcon: Icon(Icons.notes_outlined),
+                  ),
+                  maxLines: 2,
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label: 'Cancel',
+                        variant: AppButtonVariant.outlined,
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      flex: 2,
+                      child: AppButton(
+                        label: 'Save transaction',
+                        icon: AppIcons.check,
+                        onPressed: _save,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -201,7 +352,8 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     );
     AppStateScope.of(context).addTransaction(tx);
     Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Transaction added')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Transaction added')),
+    );
   }
 }
-

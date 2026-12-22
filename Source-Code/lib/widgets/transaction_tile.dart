@@ -1,78 +1,125 @@
-﻿import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
+﻿import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_constants.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_icons.dart';
+import '../core/theme/app_spacing.dart';
 import '../data/app_state.dart';
 import '../models/transaction_model.dart';
+import 'app_card.dart';
 
 class TransactionTile extends StatelessWidget {
-  const TransactionTile({super.key, required this.transaction, this.showDelete = false});
+  const TransactionTile({
+    super.key,
+    required this.transaction,
+    this.showDelete = false,
+    this.onTap,
+  });
 
   final TransactionModel transaction;
   final bool showDelete;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final isIncome = transaction.type == TransactionType.income;
-    final color = isIncome ? Colors.green.shade700 : Colors.red.shade700;
+    final color = isIncome
+        ? (isDark ? AppColors.tealBright : AppColors.income)
+        : (isDark ? const Color(0xFFFF9DA6) : AppColors.expense);
+    final softBackground = isIncome
+        ? (isDark ? AppColors.tealDark : AppColors.incomeSoft)
+        : (isDark ? Color(0xFF5A2733) : AppColors.expenseSoft);
     final fmt = NumberFormat.currency(symbol: AppConstants.currencySymbol);
     final dateFmt = DateFormat('MMM d, yyyy');
 
-    final tile = Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
+    final tile = AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      onTap: onTap,
       child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        visualDensity: VisualDensity.comfortable,
         leading: CircleAvatar(
-          backgroundColor: color.withValues(alpha: 0.12),
-          child: Icon(_iconFor(transaction.category, isIncome), color: color, size: 20),
+          radius: 22,
+          backgroundColor: softBackground,
+          child: Icon(
+            AppIcons.forCategory(transaction.category, isIncome: isIncome),
+            color: color,
+            size: 20,
+          ),
         ),
-        title: Text(transaction.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text('${transaction.category} • ${dateFmt.format(transaction.date)}'),
+        title: Text(
+          transaction.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: scheme.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: Text(
+          '${transaction.category}  •  ${dateFmt.format(transaction.date)}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        ),
         trailing: Text(
           '${isIncome ? '+' : '-'}${fmt.format(transaction.amount)}',
-          style: theme.textTheme.bodyLarge?.copyWith(color: color, fontWeight: FontWeight.w700),
+          style: theme.textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800),
         ),
       ),
     );
 
     if (!showDelete) return tile;
 
-    return Dismissible(
-      key: ValueKey(transaction.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        decoration: BoxDecoration(color: Colors.red.shade400, borderRadius: BorderRadius.circular(16)),
-        child: const Icon(Icons.delete, color: Colors.white),
+    return AnimatedSwitcher(
+      duration: AppMotion.medium,
+      child: Dismissible(
+        key: ValueKey(transaction.id),
+        direction: DismissDirection.endToStart,
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: AppSpacing.xl),
+          margin: const EdgeInsets.only(bottom: AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.expense,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+          child: const Icon(AppIcons.delete, color: AppColors.white),
+        ),
+        confirmDismiss: (_) async {
+          return await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Delete transaction?'),
+              content: Text('Remove "${transaction.title}" from your records?'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Delete'),
+                ),
+              ],
+            ),
+          );
+        },
+        onDismissed: (_) {
+          AppStateScope.of(context).deleteTransaction(transaction.id);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Deleted "${transaction.title}"')),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: tile,
+        ),
       ),
-      onDismissed: (_) {
-        AppStateScope.of(context).deleteTransaction(transaction.id);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Deleted "${transaction.title}"')),
-        );
-      },
-      child: tile,
     );
   }
-
-  IconData _iconFor(String category, bool isIncome) {
-    if (isIncome) return Icons.trending_up;
-    switch (category.toLowerCase()) {
-      case 'food':
-        return Icons.restaurant;
-      case 'bills':
-        return Icons.receipt;
-      case 'transport':
-        return Icons.directions_car;
-      case 'shopping':
-        return Icons.shopping_bag;
-      case 'health':
-        return Icons.favorite;
-      default:
-        return Icons.payments;
-    }
-  }
 }
-

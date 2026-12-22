@@ -21,7 +21,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(AppConstants.appName), findsWidgets);
-    expect(find.text('Total Balance'), findsOneWidget);
+    expect(find.text('TOTAL BALANCE'), findsOneWidget);
     expect(find.text('Transactions'), findsWidgets);
   });
 

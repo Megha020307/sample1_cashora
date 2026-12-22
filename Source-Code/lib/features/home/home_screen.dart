@@ -1,6 +1,8 @@
 ﻿import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_icons.dart';
 import '../../data/app_state.dart';
+import '../../widgets/app_page_transition.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../settings/settings_screen.dart';
 import '../transactions/transactions_screen.dart';
@@ -19,44 +21,37 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final state = AppStateScope.of(context);
     final pages = [
-      DashboardScreen(onViewAll: () => setState(() => _index = 1)),
-      const TransactionsScreen(),
+      DashboardScreen(onViewAll: () => _select(1)),
+      TransactionsScreen(onAdd: _openAddSheet),
       const SettingsScreen(),
     ];
 
     return Scaffold(
       body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
+        child: AppPageTransition(
+          switchKey: ValueKey('page_$_index'),
           child: state.loaded
               ? pages[_index]
               : const Center(child: CircularProgressIndicator()),
         ),
       ),
-      floatingActionButton: _index == 1
-          ? FloatingActionButton.extended(
-              onPressed: () => _openAddSheet(context),
-              icon: const Icon(Icons.add),
-              label: const Text('Add'),
-            )
-          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: _select,
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
+            icon: Icon(AppIcons.dashboardOutlined),
+            selectedIcon: Icon(AppIcons.dashboard),
             label: 'Dashboard',
           ),
           NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
+            icon: Icon(AppIcons.transactionsOutlined),
+            selectedIcon: Icon(AppIcons.transactions),
             label: 'Transactions',
           ),
           NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
+            icon: Icon(AppIcons.settingsOutlined),
+            selectedIcon: Icon(AppIcons.settings),
             label: 'Settings',
           ),
         ],
@@ -64,7 +59,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openAddSheet(BuildContext context) {
+  void _select(int index) {
+    if (_index == index) return;
+    setState(() => _index = index);
+  }
+
+  void _openAddSheet() {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -73,4 +73,3 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
-
